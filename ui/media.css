@@ -1,0 +1,95 @@
+/* Material inventory, intake and recycling */
+.stockTools{display:grid;width:100%;gap:14px;min-width:0}
+.stockTabs{display:flex;align-items:center;gap:5px;flex-wrap:wrap;border-bottom:1px solid #dbe5e2}
+.stockTabs .sTab{border:0;padding:10px 13px 14px;color:#55706d;gap:7px;line-height:1.5;position:relative;background:transparent;border-radius:8px 8px 0 0;box-shadow:none}
+.stockTabs .sTab:hover{background:#eaf2ef;color:#0a6556}
+.stockTabs .sTab b{padding:1px 7px;font-size:11px;font-weight:600;min-width:20px;border-radius:6px;background:#e6ece9;color:#506c69}
+.stockTabs .sTab.current{color:#066e58;font-weight:700}
+.stockTabs .sTab.current:after{content:"";height:3px;background:#0a8066;border-radius:4px;position:absolute;bottom:-1px;left:10px;right:10px}
+.stockTabs .sTab.current b{background:#d7f1e5;color:#097358}
+.stockTabs .sTab.planned:not(.current) b{background:#ffebcf;color:#884604}
+.stockTabs .sTab.unused:not(.current) b{background:#dceeea;color:#085f50}
+.stockFilters,.stockFilters .line{gap:9px}
+.stockFilters select{max-width:198px}
+.stockFilters button{min-height:36px;background:white}
+.stockFilters button:hover{background:#f0faf5}
+.stockFilters .search{width:clamp(188px,20vw,295px)}
+.stockTip{font-size:12px;color:#597371;display:flex;align-items:center;gap:7px;margin:0 0 14px}
+.stockTip .ic{width:14px;height:14px}
+#stockSelection>div,.legacyStrip{padding:9px 12px 9px 14px;border-radius:9px;border:1px solid #c0e3d7;background:#e6f4ef;color:#155745;font-size:13px}
+#stockSelection button:not(.primary,.icon){background:#fff}
+#stockSelection button:not(.primary,.icon):hover{border-color:#65aa96}
+.legacyStrip{padding:7px 12px 7px 14px;margin-bottom:16px;display:flex;align-items:center;gap:7px;color:#42574f;background:#f6f6eb;border-color:#e4e6d5}
+.dayBlock+.dayBlock{margin-top:27px}
+.dayLine{display:flex;align-items:center;gap:9px;letter-spacing:.1px;margin:0 0 11px;color:#213d3f}
+.dayLine .ic{color:#43736c;width:16px;height:16px}
+.dayLine b{font-size:15px;font-weight:650}
+.dayLine .barRule{height:1px;background:#e3eae7;flex:auto;margin:0 5px}
+.dayLine .pill{font-size:11px}
+.mediaGrid.stockGrid{grid-template-columns:repeat(auto-fill,minmax(min(217px,100%),1fr));gap:16px}
+.stockGrid .photo{aspect-ratio:1.64}
+.stockItem{position:relative;isolation:isolate}
+.stockItem .thumbType{position:absolute;bottom:10px;left:11px;font-size:11px;display:flex;align-items:center;gap:5px;color:white;background:#092223ae;border-radius:5px;padding:3px 7px}
+.stockItem .thumbType .ic{width:14px;height:14px}
+.stockItem .checkAsset{position:absolute;top:10px;right:10px;height:22px;width:22px;padding:2px;min-height:0;border:1.5px solid #fffffff2;background:#ffffffb5;border-radius:6px;box-shadow:0 1px 5px #102f322f;transition:background .15s,transform .15s}
+.stockItem .checkAsset:hover{transform:scale(1.1);background:white}
+.stockItem .checkAsset .ic{opacity:0}
+.stockItem.on .checkAsset{background:#08755e}
+.stockItem.on .checkAsset .ic{opacity:1;color:white;stroke-width:2.5}
+.stockGrid .cardinfo{padding:12px 13px 11px}
+.stockItem .cardinfo h3{font-size:14px;line-height:1.5;margin-bottom:7px}
+.stockItem .cardinfo small{font-size:12px;color:#6e8281}
+.stockState{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:500}
+.stockState:before{content:"";height:6px;width:6px;border-radius:50%;background:currentColor}
+.stockState.planned{color:#ac5b10}
+.stockState.unused{color:#117861}
+.stockState.used{color:#55718e}
+.stockState.trash{color:#a15548}
+.stockFoot{display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin:0 10px;padding:7px 0;border-top:1px solid #e8eeed}
+.stockFoot .sm{font-size:12px;padding:3px 4px;gap:5px}
+.stockFoot .ic{width:15px;height:15px}
+.stockFoot .icon{width:26px}
+.stockFoot [data-v^="trash|"]:hover,.stockFoot .redText:hover{color:#a53824;background:#fff0ea}
+.stockTools button.redText,.stockFoot button.redText{color:#a9493d}
+.fileMeta{display:grid;gap:6px;margin:13px 0;color:#365957;font-size:13px}
+.fileMeta .break{font:13px/1.6 Consolas,'Microsoft YaHei UI',sans-serif}
+.fileMeta .break span{min-width:0;overflow-wrap:anywhere}
+.fileMeta .break .ic{flex:none;color:#438477}
+.batchHead,.batchHead label{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.batchHead label{flex:none;color:#3f605c;font-size:13px}
+.batchHead b{display:block;font-size:16px;margin-bottom:4px}
+.batchHead .sub{margin:0}
+.destLabel{display:flex;align-items:center;gap:8px;margin:15px 0 12px;padding:10px 13px;background:#eef7f4;color:#376860;font:13px/1.55 Consolas,'Segoe UI',sans-serif;border-radius:8px}
+.batchHint{margin:12px 0 0;display:block}
+#batch-modal select{height:34px;padding-block:4px}
+#batch-modal td{padding-block:9px}
+@media(max-width:1190px){
+ .stockTabs .sTab{padding-inline:9px;font-size:13px;gap:6px}
+ .stockFilters .line{gap:6px}
+ .stockFilters select{font-size:12px;padding-left:9px}
+ .stockFilters .search{width:194px}
+ .stockTools{gap:10px}
+ .mediaGrid.stockGrid{gap:13px}
+}
+@media(max-width:890px){
+ .stockTabs .sTab{font-size:12px;padding-inline:6px}
+ .stockTabs .sTab .ic{display:none}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes newChip{0%{opacity:.2;transform:scale(.8)}75%{opacity:1;transform:scale(1.04)}100%{transform:none}}
+ .tchip.active:last-child{animation:newChip .21s cubic-bezier(.17,.84,.32,1)}
+ .stockTabs .sTab.current:after{animation:newChip .2s ease-out}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+.stockItem.portraitAsset .photo img{object-fit:contain;background:#173938}
+.stockItem.portraitAsset .photo{background:#173938}
+
+.stockFilters .mediaOrder{font-size:13px;color:#506d6b;gap:10px}
+.stockItem .stockFoot{gap:1px;margin-inline:8px}
+.stockFoot .sm{padding-inline:2px}
+.nameInput{display:flex;align-items:center;gap:12px;margin:8px 0 12px;font-size:14px;color:#456362}
+.nameInput input{min-width:0;flex:1}
+#renameError:not(:empty){margin-top:12px;font-size:13px;color:#ae3628;overflow-wrap:anywhere}
+button.taskToggle{min-height:28px;border:1px solid transparent;box-shadow:none;cursor:pointer;transition:box-shadow .14s,border-color .14s}
+button.taskToggle:hover,button.taskToggle:focus-visible{border-color:currentColor;box-shadow:0 2px 5px #123a3012}
+button.taskToggle:active{transform:translateY(1px)}

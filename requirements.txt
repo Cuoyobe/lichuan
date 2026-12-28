@@ -1,0 +1,6 @@
+pywebview==6.2.1
+pythonnet==3.1.0
+clr-loader==0.3.1
+pillow==12.3.0
+defusedxml==0.7.1
+pyinstaller==6.16.0
