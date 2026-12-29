@@ -23,6 +23,7 @@ function indexMedia(){
    stock[a.bucket]++;if(!a.trashedAt)stock.total++;
    if(!a.addedAt){stock.legacy++;stock.legacySize+=a.size}
  }
+ MediaGroups.rebuild();
 }
 function seedMedia(w,arr){
  const video=w.kind==='视频';
@@ -47,11 +48,12 @@ function legacyNotice(){
 }
 function mediaTools(){
  const range=filters.stock||'';
+ const counts=MediaGroups.stats();
  const tab=(id,icon,t,n)=>`<button class="sTab ${range===id?'current':''} ${id}" data-a="stock" data-v="${id}" aria-pressed="${range===id}">${I(icon)}${t}<b>${n}</b></button>`;
  const orders=[['type','按类型排序'],['name','按名称排序'],['size','按文件大小排序'],['old','按入库时间正序'],['new','按入库时间倒序']];
  return `<div class="stockTools">
- <div class="stockTabs">${tab('','layout-grid','全部',stock.total)}${tab('planned','send','待发布',stock.planned)}${tab('unused','inbox','未使用',stock.unused)}${tab('used','circle-check','已使用',stock.used)}<div class="gap"></div>${tab('trash','trash-2','回收站',stock.trash)}</div>
- <div class="row wrap stockFilters"><label class="line mediaOrder">分类${select('order',orders,filters.order||'new','aria-label="素材分类与排序"')}</label><div class="line tight">${search('搜索名称、编号或作品名')}${B('pageSelect','list-checks','全选本页','sm')}</div></div>
+ <div class="stockTabs">${tab('','layout-grid','全部',counts.total)}${tab('planned','send','待发布',counts.planned)}${tab('unused','inbox','未使用',counts.unused)}${tab('used','circle-check','已使用',counts.used)}<div class="gap"></div>${tab('trash','trash-2','回收站',stock.trash)}</div>
+ <div class="row wrap stockFilters"><div class="line">${B('groupToggle','panel-left','分组','sm showGroups','','展开素材分组','aria-controls="groupPanel"')}<label class="line mediaOrder">分类${select('order',orders,filters.order||'new','aria-label="素材分类与排序"')}</label></div><div class="line tight">${search('名称、编号、分组或作品')}${B('pageSelect','list-checks','全选本页','sm')}</div></div>
  <div id="stockSelection" hidden></div>
  </div>`
 }
@@ -70,8 +72,8 @@ function managedCard(a){
    else action=cmd('plan','bookmark-plus',a.refs.length?'再次安排':'加入待发布','link');
    deletion=a.refs.length?ico('showRefs','link-2','查看关联作品',a.sha):ico('manage','trash-2','删除到回收站','trash|'+a.sha)
  }
- return `<article class="card stockItem ${role==='竖屏封面'?'portraitAsset':''} ${selected.has(a.sha)?'on':''}" data-id="${a.sha}" data-a="stockOpen" data-v="${a.sha}" tabindex="0" role="button" title="${title}&#10;${esc(a.rel)}">
- ${photo(a,false,`<span class="thumbType">${I(isVid(a)?'video':'image')}${esc(role)}</span><button type="button" class="checkAsset" aria-label="选择 ${title}" aria-pressed="${selected.has(a.sha)}" data-a="stockPick" data-v="${a.sha}">${I('check')}</button>`)}
+ return `<article class="card stockItem ${role==='竖屏封面'?'portraitAsset':''} ${selected.has(a.sha)?'on':''}" data-id="${a.sha}" data-a="stockOpen" data-v="${a.sha}" draggable="${!a.trashedAt}" tabindex="0" role="button" title="${title}&#10;${esc(a.rel)}">
+ ${photo(a,false,`<span class="thumbType">${I(isVid(a)?'video':'image')}${esc(role)}</span>${MediaGroups.badge(a)}<button type="button" class="checkAsset" aria-label="选择 ${title}" aria-pressed="${selected.has(a.sha)}" data-a="stockPick" data-v="${a.sha}">${I('check')}</button>`)}
  <div class="cardinfo"><h3 class="ellipsis">${title}</h3>
  <div class="row"><span class="stockState ${a.bucket}">${status}</span><small>${a.missing?'原件缺失':bytes(a.size)}</small></div></div>
  <div class="stockFoot">${action}<span class="gap"></span>${a.missing||a.trashedAt?'':ico('renameAsset','pencil','重命名',a.sha)}${a.missing?'':ico('folder','folder-open','定位库中副本',a.sha)}${deletion}</div></article>`
@@ -81,9 +83,9 @@ const roleIndex=['视频','封面','横屏封面','竖屏封面','配图','界�
 const mediaRole=a=>a.role||a.roles[0]||(isVid(a)?'视频':'配图');
 function orderedAssets(bucket,order,query){
  const q=query.trim().toLocaleLowerCase();
- const rows=db.assets.filter(a=>(bucket?bucket===a.bucket:!a.trashedAt)&&
+ const rows=db.assets.filter(a=>(bucket?bucket===a.bucket:!a.trashedAt)&&MediaGroups.matches(a)&&
    (!q||a.name.toLocaleLowerCase().includes(q)||a.rel.toLocaleLowerCase().includes(q)||
-    a.refs.some(id=>works[id].title.toLocaleLowerCase().includes(q))));
+    MediaGroups.search(a,q)||a.refs.some(id=>works[id].title.toLocaleLowerCase().includes(q))));
  const byName=(a,b)=>mediaNames.compare(a.name,b.name)||a.sha.localeCompare(b.sha);
  if(order==='name')return rows.sort(byName);
  if(order==='size')return rows.sort((a,b)=>b.size-a.size||byName(a,b));
@@ -101,7 +103,8 @@ function managedGrid(){
  let info=message?`<div class="stockTip">${I(bucket==='trash'?'trash-2':'info')}${message}</div>`:'';
  if(stock.legacy)info+=`<div class="legacyStrip">${I('folder')} ${stock.legacy} 份素材沿用旧库位置<span class="gap"></span>${B('organize','','整理旧素材','link sm')}</div>`;
  if(!rows.length){
-   if(filters.q)return info+empty('search','没有匹配的素材','试试其他名称、编号或作品名。',B('stock','rotate-ccw','重置筛选','',bucket));
+   if(filters.q)return info+empty('search','没有匹配的素材','试试其他名称、编号、分组或作品名。',B('stock','rotate-ccw','清除搜索','',bucket));
+   if(MediaGroups.current())return MediaGroups.emptyGroup();
    return info+empty(({planned:'send',unused:'inbox',used:'circle-check',trash:'trash-2'})[bucket]||'folderArt',
    ({planned:'还没有待发布的素材',unused:'还没有未使用的素材',used:'还没有使用记录',trash:'回收站是空的'})[bucket]||'把本机素材集中到一个库',
    ({planned:'从未使用的素材中挑选，或在批量入库时选择待发布。',unused:'新素材可以先放在这里，选好后加入待发布。',used:'作品全部发布或归档后，用过的素材仍可再次使用。',trash:'从素材库中删除的文件可以在这里恢复。'})[bucket]||'选定本地视频、封面或配图，确认后按日期和类型复制入库。外部原文件保留在原处。',bucket==='used'||bucket==='trash'?'':batchBtn())
@@ -129,6 +132,7 @@ function updateSelection(){
  let btn=(op,icon,name,cls='')=>B('manage',icon,name,'sm '+cls,op);
  const trash=chosen[0].trashedAt;
  let actions=trash?btn('restore','rotate-ccw','恢复')+btn('purge','trash-2','彻底删除','redText'):
+   MediaGroups.selectionTools()+
    (chosen.some(a=>!a.inPlan&&!a.planned)?btn('plan','bookmark-plus','加入待发布'):'')+
    (chosen.some(a=>!a.inPlan&&a.planned)?btn('unplan','bookmark-minus','取消待发布'):'')+
    (!chosen.some(a=>a.refs.length)?btn('trash','trash-2','移入回收站','redText'):'')+
@@ -257,7 +261,7 @@ function renameAsset(h,button,source){
  const stem=a.name.slice(0,a.name.lastIndexOf('.'));
  const d=modal('重命名素材',`<label for="assetStem">文件名</label>
    <div class="nameInput"><input type="text" id="assetStem" maxlength="120" autocomplete="off" value="${esc(stem)}"><span>${esc(ext)}</span></div>
-   <small>同步修改库内文件和作品引用，保留外部原文件。${db.customNames?'':'<br>首次改名后，请使用立传 2.5 或更高版本打开这个库。'}</small><div id="renameError" role="alert"></div>`,
+   <small>同步修改库内文件和作品引用，保留外部原文件。${db.customNames||db.groups.length?'':'<br>首次改名后，请使用立传 2.5 或更高版本打开这个库。'}</small><div id="renameError" role="alert"></div>`,
    `<span class="gap"></span>${B('close','','取消')}${B('renameSave','check','保存','primary',h)}`,465,'','renameDialog');
  const field=$('#assetStem',d);
  field.focus();field.select();
@@ -296,6 +300,7 @@ async function renameSave(h,b,d){
  }
 }
 function showShelf(scope){
+ if(scope==='trash')filters.collection='';
  filters.stock=scope;filters.q='';curpage=1;selected.clear();tools();list();$('main').scrollTop=0
 }
 Object.assign(A,{
@@ -309,7 +314,7 @@ Object.assign(A,{
     const data=await call('organize',{},'正在整理旧库素材');
     selected.clear();setDb(data);nav('media');toast('旧素材已整理到新的日期目录')
  }),
- batch:async(v,b,dlg,provided=null)=>{
+ batch:async(v,b,dlg,provided=null,group=MediaGroups.current())=>{
    let chosen=provided||await call('choose',{role:'素材'},'选择视频和图片');
    if(!chosen?.length)return;
    batch=chosen;const defaultPlan=filters.stock==='planned';
@@ -318,6 +323,7 @@ Object.assign(A,{
    const planOpts=on=>options([['0','未使用'],['1','待发布']],on?'1':'0');
    let d=modal('批量入库',`<div class="batchHead"><div><b>${chosen.length} 份素材 · ${bytes(total)}</b><p class="sub">复制到本库，外部原文件保留。相同内容复用首次入库的文件。</p></div>
    <label>统一用途<select id="batch-use">${planOpts(defaultPlan)}<option value="mixed" disabled>分别设置</option></select></label></div>
+   ${MediaGroups.intake(group)}
    <div class="destLabel">${I('folder-open')}<span>Media / ${today()} / <b id="batch-types"></b></span></div>
    ${table(['文件名','大小','素材类型','用途'],batch.map((f,j)=>`<tr><td><b class="ellipsis" style="max-width:clamp(168px,26vw,355px)" title="${esc(f.name)}">${esc(f.name)}</b></td><td class="nowrap">${bytes(f.size)}</td><td>${f.role==='视频'?pill('视频','blue'):`<select aria-label="素材类型" data-rolefile="${j}">${options(fileTypes.map(r=>[r,r]),f.role)}</select>`}</td><td><select aria-label="用途" data-planfile="${j}">${planOpts(f.planned)}</select></td></tr>`))}
    <small class="batchHint">已用于作品的素材跟随作品状态。回收站里的重复项会恢复到素材库。</small>`,
@@ -336,10 +342,11 @@ Object.assign(A,{
    }
  },
  ingest:async(v,b,d)=>{
-    const result=await call('ingest',{files:batch},'正在复制素材');
+    const group=$('#batch-group',d).value;
+    const result=await call('ingest',{files:batch,groupIds:group?[group]:[]},'正在复制素材');
     close(d);batch=[];setDb(result.state);
     if(page==='convert')draw(true);
-    else {nav('media');popKeys(result.items)}
+    else {MediaGroups.showIntake(group);popKeys(result.items)}
     toast('已入库 · 新增 '+result.added+' 份，复用 '+result.reused+' 份')
  }
 });

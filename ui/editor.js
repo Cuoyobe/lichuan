@@ -32,7 +32,9 @@ function editor(kind='视频',id='',tid='',initial=null){
  baseDone=w.tasks.filter(t=>t.done).map(t=>t.uid);
  dirty(editDirty);scheduleStart(tid);
  let video=w.kind==='视频';
- let source=`<div class="column composeFiles"><section class="panel pad"><div class="row"><h3>${video?'视频与封面':'图文封面'}</h3>${B('reuse','layers','从库中选','link sm',video?'视频':'封面')}</div><div id="ed-files"></div></section>${!video?`<section class="panel pad column form">${editTags()}</section>`:''}</div>`;
+ const groupInput=MediaGroups.targetSelect('ed-group',MediaGroups.current());
+ const groupField=groupInput?`<label class="line wrap" id="edGroupField" hidden>本次导入的素材${groupInput}</label>`:'';
+ let source=`<div class="column composeFiles"><section class="panel pad"><div class="row"><h3>${video?'视频与封面':'图文封面'}</h3>${B('reuse','layers','从库中选','link sm',video?'视频':'封面')}</div><div id="ed-files"></div>${groupField}</section>${!video?`<section class="panel pad column form">${editTags()}</section>`:''}</div>`;
  let details=video?`<section class="panel pad column composeMeta form">${titleBlock(w)}${editTags()}
  <div class="field"><div class="row"><h4>发布文案 <small>选填</small></h4><div class="line tight">${B('text','file-text','读取文本','link sm')}${B('flushCopy','copy','复制文案','link sm','body')}</div></div>
  <textarea id="ed-body" rows="3" data-key="body" maxlength="1000000" placeholder="可填写简介或说明，标题和标签单独保存">${esc(w.body)}</textarea></div>
@@ -80,6 +82,7 @@ function attachment(f,i){
 }
 function fileList(){
  let w=draft,video=canOrient();
+ if($('#edGroupField'))$('#edGroupField').hidden=!w.files.some(f=>f.token);
  let slots=video?videoSlot('视频','本机文件 · 支持多版本')+`<div class="coverSlots">${videoSlot('横屏封面','横版图片')}${videoSlot('竖屏封面','竖版图片')}</div>`:videoSlot('封面','封面图在正文外单独保存');
  let all=w.files,att=all.map((f,i)=>[f,i]).filter(([f])=>video||f!==w.files.find(t=>t.role==='封面'));
  let tail=video?`<div class="row mt8"><small>同类第一份为默认版本</small>${B('reuse','layers','选择其他版本','link sm','视频')}</div>`:
@@ -125,7 +128,8 @@ function removeFile(index){
  syncFiles()
 }
 function picker(){
- let q=$('#existing-q').value,arr=db.assets.filter(a=>!a.trashedAt&&!a.missing&&(!pickerBucket||a.bucket===pickerBucket)&&match(q,a.name,a.rel)&&isVid(a)===(pickerRole==='视频')).reverse(),pages=Math.ceil(arr.length/36);
+ releaseVideos($('#existing-list'));
+ let scope=$('#existing-group')?.value||'',q=$('#existing-q').value,arr=db.assets.filter(a=>!a.trashedAt&&!a.missing&&(!pickerBucket||a.bucket===pickerBucket)&&MediaGroups.matches(a,scope)&&match(q,a.name,a.rel)&&isVid(a)===(pickerRole==='视频')).reverse(),pages=Math.ceil(arr.length/36);
  pickerPage=Math.min(pickerPage,pages||1);
  $('#existing-list').innerHTML=arr.length?`<div class="mediaGrid">${arr.slice((pickerPage-1)*36,pickerPage*36).map(a=>mediaCard(a,true,existing.has(a.sha))).join('')}</div>${pages>1?`<div class="pager">${B('pickpage','chevron-left','上页','','-1','',pickerPage===1?'disabled':'')}${pickerPage}/${pages}${B('pickpage','chevron-right','下页','','1','',pickerPage===pages?'disabled':'')}</div>`:''}`:empty('images','没有可选的'+pickerRole,'可更换类型或直接添加本机文件。');
  $('#existing-count').textContent='已选 '+existing.size+' 份';
@@ -140,7 +144,7 @@ function preview(a,pendingFile=false){
  let refs=!pendingFile?db.works.filter(w=>w.files.some(f=>f.sha===a.sha)):[];
  const imageCopy=!isVid(a)?B('copyImage','copy','复制图片','',fkey(a)):'';
  let choices=isVid(a)?B('newFrom','video','新建视频','primary',a.sha+':视频'):B('newFrom','newspaper','用于图文','primary',a.sha+':图文')+B('newFrom','image','用于视频封面','',a.sha+':视频');
- modal(a.name,player(a)+(pendingFile?'':mediaPathInfo(a))+`<div class="row mt"><small>原件大小　${bytes(a.size)}</small><small>${pendingFile?'作品素材':refs.length+' 条关联作品'}</small></div><div class="line wrap mt8">${refs.map(w=>B('fromPreview','',w.title.slice(0,36),'sm',w.id)).join('')}</div>`,`${a.sha?B('folder','folder-open','定位原件','',a.sha):''}${!pendingFile&&!a.missing?B('renameAsset','pencil','重命名','',a.sha):''}${imageCopy}<span class="gap"></span>${pendingFile?B('close','','完成','primary'):choices}`,820,'','asset')
+ modal(a.name,player(a)+(pendingFile?'':mediaPathInfo(a)+MediaGroups.previewLinks(a))+`<div class="row mt"><small>原件大小　${bytes(a.size)}</small><small>${pendingFile?'作品素材':refs.length+' 条关联作品'}</small></div><div class="line wrap mt8">${refs.map(w=>B('fromPreview','',w.title.slice(0,36),'sm',w.id)).join('')}</div>`,`${a.sha?B('folder','folder-open','定位原件','',a.sha):''}${!pendingFile&&!a.missing?B('renameAsset','pencil','重命名','',a.sha):''}${imageCopy}<span class="gap"></span>${pendingFile?B('close','','完成','primary'):choices}`,820,'','asset')
 }
 function chosenFiles(w,t){
  let files=w.files;
@@ -203,7 +207,8 @@ async function saveEditor(skipRemoval=false){
  if(!skipRemoval&&baseDone.some(id=>!draft.tasks.some(t=>t.uid===id))){
    return confirmBox('移除已发布的任务？','本次变更包含已发布记录。保存后对应的发布链接和状态会从作品中移除，立记数据仍会保留。','继续保存',()=>saveEditor(true))
  }
- let data={...draft,files:draft.files.map(stripPending)};
+ const group=$('#ed-group')?.value;
+ let data={...draft,files:draft.files.map(stripPending),groupIds:group&&draft.files.some(f=>f.token)?[group]:[]};
  let saved=await call('save',data,'正在保存'+draft.kind);
  dirty(false);close($('#editor'));editDirty=false;
  setDb(await call('state'));
@@ -246,7 +251,8 @@ Object.assign(A,{
  reuse:role=>{
    saveCaret();existing.clear();pickerPage=1;pickerRole=role;pickerBucket='';
    let roles=canOrient()?['视频','横屏封面','竖屏封面']:['封面','配图','界面素材'];
-   modal('从库中选择素材',`<div class="row mb"><div class="line">用作 <select id="existing-role">${options(roles.map(r=>[r,r]),role)}</select><select id="existing-bucket" aria-label="按用途选择素材">${options([['','全部用途'],['planned','待发布'],['unused','未使用'],['used','已使用']],'')}</select></div><label class="search">${I('search')}<input id="existing-q" type="search" placeholder="搜索文件名"></label></div><div id="existing-list"></div>`,`<span class="sub gap" id="existing-count"></span>${B('close','','取消')}${B('usePicked','check','添加到作品','primary')}`,910,'','picker');
+   modal('从库中选择素材',`<div class="row wrap mb"><div class="line wrap">用作 <select id="existing-role">${options(roles.map(r=>[r,r]),role)}</select><select id="existing-bucket" aria-label="按用途选择素材">${options([['','全部用途'],['planned','待发布'],['unused','未使用'],['used','已使用']],'')}</select>${MediaGroups.pickerSelect("existing-group",MediaGroups.current())}</div><label class="search">${I('search')}<input id="existing-q" type="search" placeholder="搜索文件名"></label></div><div id="existing-list"></div>`,`<span class="sub gap" id="existing-count"></span>${B('close','','取消')}${B('usePicked','check','添加到作品','primary')}`,910,'','picker');
+   if($('#existing-group'))$('#existing-group').onchange=()=>{pickerPage=1;picker()};
    $('#existing-bucket').onchange=e=>{pickerBucket=e.target.value;pickerPage=1;picker()};
    $('#existing-q').oninput=()=>{pickerPage=1;picker()};
    $('#existing-role').onchange=e=>{pickerRole=e.target.value;existing.clear();pickerPage=1;picker()};

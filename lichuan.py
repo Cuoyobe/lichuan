@@ -97,8 +97,9 @@ class Desktop:
                 return {'png':f.getvalue()}
         if op=='choose':return v.select(files,d['role'])
         if op=='save':return v.save(d)
+        if op=='groupUpdate':return v.group_update(d)
         if op=='ingest':
-            result=v.save(dict(files=d['files'],tasks=[]),standalone=True)
+            result=v.save(dict(files=d['files'],tasks=[],groupIds=d.get('groupIds',[])),standalone=True)
             result['state']=v.state()
             return result
         if op=='mediaUpdate':
@@ -217,7 +218,7 @@ class Desktop:
                 self.send_clip(obj)
                 self.out.put(dict(n=n,result=True))
                 return
-            if op in ('toolAdd','toolImage') and req.get('_drop') is not None:
+            if (op in ('toolAdd','toolImage') or (op=='choose' and d.get('role')=='素材')) and req.get('_drop') is not None:
                 files=req['_drop']
                 must(files,'未能识别拖入的文件，请点击添加文件。')
             else:files=self.inputs(op,d)
@@ -295,7 +296,7 @@ class Desktop:
             if obj.get('op')=='coverDirty':
                 self.cover_dirty=bool(obj.get('data'))
                 return
-            if obj.get('op') in ('toolAdd','toolImage') and obj.get('drop') is True:
+            if op in ('toolAdd','toolImage','choose') and obj.get('drop') is True:
                 try:obj['_drop']=[str(f.Path) for f in e.AdditionalObjects if hasattr(f,'Path') and f.Path]
                 except Exception:obj['_drop']=[]
             if obj.get('op')=='dirty':

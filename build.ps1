@@ -6,7 +6,7 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONUTF8 = '1'
-$version = '2.5.0'
+$version = '2.6.0'
 $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 $ToolDirectory = (Resolve-Path -LiteralPath $ToolDirectory).Path
 $toolHashes = @{

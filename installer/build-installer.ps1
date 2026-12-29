@@ -19,7 +19,7 @@ foreach($name in @('立传.exe','_internal\ui\index.html','_internal\python310.d
     if(!(Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)){throw "Missing $name. Run build.ps1 first."}
 }
 $version = (Get-Item -LiteralPath (Join-Path $payload '立传.exe')).VersionInfo.ProductVersion
-if($version -ne '2.5.0'){throw "Unexpected version $version"}
+if($version -ne '2.6.0'){throw "Unexpected version $version"}
 $Redist = [IO.Path]::GetFullPath($Redist)
 $Destination = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Force -Path $Redist,$Destination | Out-Null

@@ -91,7 +91,8 @@ def rename(lib,h,stem):
                     if f['sha']==h:f['name']=b['name']
                 lib.db.execute('UPDATE works SET body=? WHERE id=?',(v.enc(work),wid))
             lib.db.execute("DELETE FROM meta WHERE key='fileMove'")
-            lib.db.execute("UPDATE meta SET value=? WHERE key='format'",(CUSTOM_FORMAT,))
+            # Never downgrade a library that already uses a later schema (e.g. groups).
+            lib.db.execute("UPDATE meta SET value=? WHERE key='format' AND value=?",(CUSTOM_FORMAT,v.FORMAT))
     except Exception:
         if legacy:
             check_content(dst,a)

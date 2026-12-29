@@ -224,7 +224,10 @@ class Studio:
                 target=Path(td)/('Cover-'+now().replace(':','').replace('T','-')+'.'+fmt)
                 write(target)
                 selected=lib.select([target],role)
-                data=lib.save(dict(files=selected,tasks=[]),standalone=True)
+                try:
+                    data=lib.save(dict(files=selected,tasks=[],groupIds=d.get('groupIds',[])),standalone=True)
+                finally:
+                    for f in selected:lib.pending.pop(f['token'],None)
                 return dict(state=lib.state(),key=data['items'][0],added=data['added'])
     def dispatch(self,op,d,files,lib):
         if op=='toolInfo':return dict(engine=bool(cv.FFMPEG.is_file() and cv.FFPROBE.is_file()))

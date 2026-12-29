@@ -7,6 +7,7 @@ import framelog as fl
 import catalog as cat
 import article
 import fileops
+import media_groups as groups
 import base64, io
 from urllib.parse import quote
 
@@ -375,17 +376,19 @@ class Library:
         try:
             if not (self.root/DB).is_file():upgrade_legacy(self.root)
             self.db=connect(checked_path(self.root,DB))
-            must(self.db.execute("SELECT value FROM meta WHERE key='format'").fetchone() in ((FORMAT,),(fileops.CUSTOM_FORMAT,)),'素材库版本不匹配。')
+            library_format=self.db.execute("SELECT value FROM meta WHERE key='format'").fetchone()
+            must(library_format in ((FORMAT,),(fileops.CUSTOM_FORMAT,),(groups.FORMAT,)),'素材库版本不匹配。')
             self.assets={}
             for h,body in self.db.execute('SELECT sha,body FROM assets'):
                 a=check_asset(json.loads(body))
                 must(h==a['sha'],'素材索引不一致，请从备份恢复。')
                 self.assets[h]=a
             check_locations(self.assets)
+            groups.snapshot(self.db,self.assets,check=True)
             fileops.recover(self)
             fileops.recover_purge(self)
             self._summary=None
-            self.custom_names=self.db.execute("SELECT value FROM meta WHERE key='format'").fetchone()==(fileops.CUSTOM_FORMAT,)
+            self.custom_names=library_format==(fileops.CUSTOM_FORMAT,) or any(a.get('renamed') for a in self.assets.values())
             self.config=meta(self.db,'catalog')
             if self.config:self.config=cat.index_config(self.config)
             # Verify stored identifiers, references and restricted rich text before UI rendering.
@@ -419,6 +422,8 @@ class Library:
         return checked_path(self.root,self.assets[h]['rel'])
     def rename(self,h,stem):
         return fileops.rename(self,h,stem)
+    def group_update(self,data):
+        return groups.update(self.db,self.assets,data,fileops.CUSTOM_FORMAT if self.custom_names else FORMAT)
     def media_update(self,op,keys):
         must(isinstance(keys,list) and keys and all(isinstance(h,str) and h in self.assets for h in keys),'请选择当前库内的素材。')
         keys=list(dict.fromkeys(keys))
@@ -485,7 +490,9 @@ class Library:
         if self._summary is None:self._summary=fl.summarize(allrows(self.db,'snaps'))
         summary=[dict(x) for x in self._summary]
         bank=cat.tag_bank(meta(self.db,'tagBank'),works)
+        group_rows,group_links=groups.snapshot(self.db,self.assets)
         return dict(path=str(self.root),customNames=self.custom_names,base=self.root.as_uri(),works=works,assets=assets,
+                    groups=group_rows,groupLinks=group_links,
                     config=self.config,suggested=None if self.config else cat.suggested(works,summary),
                     converted=meta(self.db,'converted',False),tagList=cat.tag_list(bank,works),
                     platforms=cat.display_map(self.config),standard=fl.PLATFORMS,
@@ -576,6 +583,10 @@ class Library:
     def save(self,d,standalone=False):
         must(self.config,'请先建立账号和平台索引。')
         must(isinstance(d.get('files'),list) and isinstance(d.get('tasks'),list),'素材或任务列表无效。')
+        # Only files being imported (tokens) participate. Reusing a library file in
+        # an editor must not silently change its existing organization.
+        group_ids=d.get('groupIds',[])
+        if group_ids!=[]:groups.valid_ids(group_ids,groups.group_map(self.db))
         old=self.db.execute('SELECT body FROM works WHERE id=?',(d.get('id',''),)).fetchone()
         if d.get('id'):must(old,'未找到原作品，请重新打开。')
         d['id']=d.get('id') or uid()
@@ -636,6 +647,8 @@ class Library:
                 with self.db:
                     self.db.executemany('INSERT INTO assets VALUES(?,?)',((h,enc(a)) for h,a in added.items()))
                     self.db.executemany('UPDATE assets SET body=? WHERE sha=?',[(enc(a),h) for h,a in touched.items()])
+                    if group_ids and resolved:
+                        groups.set_links(self.db,list(dict.fromkeys(resolved.values())),group_ids,[])
                     if w:
                         self.db.execute('INSERT OR REPLACE INTO works VALUES(?,?)',(w['id'],enc(w)))
                         store_meta(self.db,'tagBank',cat.tag_bank(meta(self.db,'tagBank'),[w]))
@@ -723,6 +736,8 @@ class Library:
         issues=[]
         progress=Progress(self.emit,'正在校验库内文件',sum(a['size'] for a in self.assets.values()))
         if self.db.execute('PRAGMA integrity_check').fetchone()!=('ok',):issues.append('数据库完整性异常')
+        try:groups.snapshot(self.db,self.assets,check=True)
+        except (ValueError,sqlite3.DatabaseError):issues.append('素材分组或关联异常')
         for h,a in self.assets.items():
             try:
                 with self.path(h).open('rb') as f:ok=transfer(f,None,progress)==(h,a['size'])
@@ -782,6 +797,10 @@ class Library:
         catalog=cat.index_config(self.config)
         tagbank=cat.tag_bank(meta(self.db,'tagBank'),entries['works'])
         version=fileops.CUSTOM_FORMAT if any(a.get('renamed') for a in entries['assets']) else FORMAT
+        group_rows,group_links=groups.snapshot(self.db,self.assets,check=True)
+        if group_rows:
+            entries.update(groups=group_rows,groupLinks=group_links)
+            version=groups.FORMAT
         raw=enc(dict(format=version,exported=now(),links=dict(self.db.execute('SELECT * FROM links')),
                      catalog=catalog,tagBank=tagbank,**entries)).encode('utf-8')
         must(len(raw)<=384*1024**2,'索引过大，请直接复制完整的素材库目录。')
@@ -815,8 +834,13 @@ def restore(zip_path,parent,emit=lambda *a:None):
         raw=z.read(manifest)
         must(hashlib.sha256(raw).hexdigest()==z.read('索引校验.txt').decode('ascii'),'索引校验失败，备份可能损坏。')
         d=json.loads(raw)
-        must(d['format'] in ((LEGACY_FORMAT,) if legacy else (V2_FORMAT,FORMAT,fileops.CUSTOM_FORMAT)),'此备份与当前版本不兼容。')
+        must(d['format'] in ((LEGACY_FORMAT,) if legacy else (V2_FORMAT,FORMAT,fileops.CUSTOM_FORMAT,groups.FORMAT)),'此备份与当前版本不兼容。')
         assets={a['sha']:check_asset(a) for a in d['assets']}
+        if d['format']==groups.FORMAT:
+            must(d.get('groups') and 'groupLinks' in d,'备份缺少分组或关联数据。')
+            groups.validate_backup(d['groups'],d['groupLinks'],assets)
+        else:
+            must('groups' not in d and 'groupLinks' not in d,'备份分组版本不一致。')
         must(len(assets)==len(d['assets'])==len({a['rel'].casefold() for a in assets.values()}))
         must(set(infos)=={manifest,'索引校验.txt',*(a['rel'] for a in assets.values())},'备份包含多余或缺失的文件。请使用原始备份。')
         check_locations(assets)
@@ -855,6 +879,7 @@ def restore(zip_path,parent,emit=lambda *a:None):
                     put_snaps(db,snaps)
                     if any(a.get('renamed') for a in assets.values()):
                         db.execute("UPDATE meta SET value=? WHERE key='format'",(fileops.CUSTOM_FORMAT,))
+                    if d['format']==groups.FORMAT:groups.restore(db,d['groups'],d['groupLinks'])
                     store_meta(db,'converted',legacy)
                     store_meta(db,'tagBank',bank)
                     if config:store_meta(db,'catalog',config)

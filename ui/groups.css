@@ -1,0 +1,159 @@
+/* Local media navigation. The global sidebar keeps its original size and counts. */
+#mediaArea{
+ --rail:clamp(196px,15.5vw,246px);--inset:32px;
+ position:relative;display:flex;min-height:0;flex:1;isolation:isolate
+}
+#mediaArea main{min-width:0;flex:1}
+.workspace:has(#mediaArea) .pagehead>div:first-child{min-width:0;flex:1}
+#groupTrail{display:flex;align-items:center;gap:6px;line-height:22px;min-width:0}
+#groupTrail>.ic{flex:none;height:13px;width:13px;color:#8aa19b}
+#groupTrail .trailLink{display:block;padding:0;border:0;background:none;box-shadow:none;min-height:20px;line-height:20px;color:var(--green);font:inherit;max-width:26%;overflow:hidden;text-overflow:ellipsis}
+#groupTrail .trailLink:hover{text-decoration:underline}
+#groupTrail>span:last-child{white-space:nowrap}
+#groupTrail .ellipsis{font-weight:600;color:#39564f}
+#groupPanel,.groupsShade,#mediaArea.groupsOpen .showGroups{display:none}
+#mediaArea.groupsOpen #groupPanel{
+ display:flex;flex-direction:column;overflow:hidden;flex:0 0 var(--rail);align-self:flex-start;
+ margin:3px 0 0 var(--inset);max-height:calc(100% - 25px);min-width:0;
+ background:white;border:1px solid #dee8e4;border-radius:14px;box-shadow:0 2px 4px #15393403;padding:12px 9px 9px
+}
+#mediaArea.groupsOpen main{padding-left:22px}
+#groupPanel button{box-shadow:none}
+#groupPanel .groupHead{margin:0 4px 10px 9px;gap:4px;color:#1b3939}
+#groupPanel .groupHead strong{font-size:14px}
+#groupPanel .groupCreate{min-height:32px;color:#0d6b57;margin:0 5px 10px;gap:5px;background:#f7fbf9;border:1px solid #d1e5dd}
+#groupPanel .groupCreate:hover{background:#e8f6f0;border-color:#87bcae}
+#groupPanel .icon{min-height:26px;min-width:24px;padding:2px;border:0;color:#648079;border-radius:6px}
+#groupPanel .icon:hover{color:#0d7058;background:#dcefe8}
+#groupPanel .icon .ic{width:16px;height:16px}
+#groupPanel .groupSearch{margin:1px 4px 7px;min-width:0}
+#groupPanel .groupSearch input{font-size:12px;padding-block:5px}
+#groupPanel .groupStart{display:grid;gap:2px;padding-bottom:9px;border-bottom:1px solid #e7eeeb}
+#groupPanel .groupSystem,#groupPanel .groupName{
+ border:0;min-width:0;text-align:left;justify-content:flex-start;font-weight:500;background:transparent;color:#324b47;font-size:13px;gap:8px
+}
+#groupPanel .groupSystem{width:100%;padding:5px 11px;min-height:35px}
+#groupPanel .groupSystem .ic{width:16px;height:16px;color:#58746f}
+#groupPanel .groupSystem span:last-child,.groupName small{font-size:12px;color:#748983;font-weight:450}
+#groupScroll{margin-top:8px;min-height:0;overflow:auto;overscroll-behavior:contain}
+.groupRow{display:flex;align-items:center;position:relative;min-width:0;margin:1px 0;border-radius:8px;padding:0 3px 0 0;transition:background .14s}
+.groupRow.child{padding-left:15px}
+.groupRow.child:before{content:'';position:absolute;left:9px;width:10px;top:0;height:48%;border-left:1px solid #d7e3df;border-bottom:1px solid #d7e3df;border-radius:0 0 0 5px}
+#groupPanel .groupSystem:hover,.groupRow:hover{background:#f2f7f4}
+#groupPanel .groupSystem[aria-pressed=true],.groupRow.on{background:#e5f5ed}
+#groupPanel .groupSystem[aria-pressed=true],#groupPanel .groupRow.on .groupName{color:#046d55;font-weight:650}
+#groupPanel button[aria-pressed=true] span:last-child,#groupPanel button[aria-pressed=true] .ic{color:#0d745c}
+#groupPanel .groupRow .groupExpand,.groupIndent{flex:none;width:19px;min-width:19px;background:transparent}
+#groupPanel .groupRow .groupExpand .ic{width:13px;height:13px}
+#groupPanel .groupRow .groupExpand:hover{background:#d5eae3}
+#groupPanel .groupName{flex:1;padding:5px 0;gap:7px;min-height:36px}
+#groupPanel .groupName>.ellipsis{flex:1;min-width:0}
+.groupName small{flex:none;position:absolute;right:10px;line-height:18px;background:inherit;pointer-events:none}
+#groupPanel [data-a=groupEdit]{opacity:0;flex:none;background:transparent}
+#groupPanel .groupRow:is(:hover,:focus-within,.on) [data-a=groupEdit]{opacity:1}
+#groupPanel .groupRow:is(:hover,:focus-within,.on) small{opacity:0}
+#groupPanel .groupRow.dragGroup{background:#d9f6e9;box-shadow:inset 0 0 0 2px #38a483}
+.groupBlank{padding:13px 10px 17px;line-height:1.9;font-size:12px;color:#718580}
+.groupHint{display:flex;justify-content:center;gap:7px;align-items:center;margin-top:9px;padding:12px 0 4px;border-top:1px solid #e8eeeb;font-size:12px;color:#69837c}
+.groupHint .ic{width:15px;height:15px}
+#mediaArea.fileTarget:after{
+ content:'松开以批量入库';display:grid;place-items:center;position:absolute;inset:8px 22px 16px var(--inset);z-index:9;
+ border:2px dashed #268d71;background:#e8faf3ed;border-radius:16px;pointer-events:none;color:#085e4b;font-size:19px;font-weight:650
+}
+#mediaArea.groupsOpen.fileTarget:after{left:calc(var(--inset) + var(--rail) + 15px)}
+.stockItem.dragCard{opacity:.64}
+.stockItem .photo img,.stockItem .photo video{-webkit-user-drag:none}
+.groupEmpty .primary{margin-top:0}
+.groupTint{display:inline-flex;align-items:center;flex:none}
+.tint0{--folder:#218561}.tint1{--folder:#4375bd}.tint2{--folder:#ae7223}
+.tint3{--folder:#bc5c51}.tint4{--folder:#865db6}.tint5{--folder:#497988}
+#groupPanel .groupTint .ic,.groupTint .ic{width:16px;height:16px;color:var(--folder)!important;fill:currentColor;fill-opacity:.16;stroke-width:1.8}
+.stockItem .groupBadge{
+ position:absolute;top:10px;left:10px;display:flex;height:24px;min-height:24px;max-width:calc(100% - 55px);
+ min-width:0;padding:2px 7px;gap:5px;font-size:11.5px;color:#26433d;background:#fffffff0;box-shadow:0 1px 6px #102f3222;border-radius:6px;border:0
+}
+.stockItem .groupBadge .ic{width:14px;height:14px}
+.stockItem .groupBadge b{font-size:11px;line-height:16px;font-weight:600}
+.stockItem .groupBadge.unset{opacity:0;pointer-events:none}
+.stockItem:is(:hover,:focus-within) .groupBadge.unset{opacity:1;pointer-events:auto}
+.stockItem .groupBadge:hover{color:#086346;background:white}
+.groupIntake{margin-top:14px}
+.groupIntake label,.groupForm,.assignRow{font-size:13px;color:#34534d}
+.groupSelect{max-width:200px;text-overflow:ellipsis}
+#batch-group{width:256px;max-width:50%}
+#edGroupField{margin-top:14px;padding-top:12px;border-top:1px solid #e2eae6;color:#48635b;font-size:13px}
+#edGroupField[hidden],#assignSearch[hidden]{display:none}
+#ed-group{max-width:100%;min-width:115px;flex:1}
+.cvLibrarySettings .field{min-width:0}
+.cvLibrarySettings .groupSelect{width:100%;max-width:100%;min-width:0}
+.cvLibrarySettings .field:only-child{grid-column:1 / -1}
+#previewGroups{margin:13px 0;gap:7px}
+.directGroup{display:inline-flex;align-items:center;gap:6px;padding:5px 8px;border-radius:7px;background:#f1f6f4;font-size:12px;max-width:100%;overflow-wrap:anywhere}
+.groupForm{display:grid;grid-template-columns:minmax(0,1fr);gap:7px}
+.groupForm>label{font-weight:600}
+.groupForm>label:not(:first-child){margin-top:7px}
+.groupForm input,.groupForm select{width:100%;min-width:0;text-overflow:ellipsis}
+.groupColors{gap:10px;margin:11px 1px 5px}
+.groupColors label{display:block;position:relative;cursor:pointer;border-radius:100%}
+.groupColors input{position:absolute;inset:0;opacity:0;cursor:pointer;padding:0;margin:0;min-height:0;height:100%}
+.groupColors label>span{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--folder);pointer-events:none}
+.groupColors .ic{color:white;opacity:0;width:15px;height:15px;stroke-width:2.6}
+.groupColors :checked+span .ic{opacity:1}
+.groupColors :checked+span{box-shadow:0 0 0 2px white,0 0 0 3px var(--folder)}
+.groupColors :focus-visible+span{outline:2px solid #143d33;outline-offset:4px}
+.groupAdmin{gap:6px;margin-top:10px;padding-top:15px;border-top:1px solid #e3ece8}
+.groupAdmin .sm{padding:4px 8px;gap:4px;font-size:12px}
+.groupAdmin .sm .ic{width:14px;height:14px}
+.groupAdmin .redText{color:#a53c35}
+.firstGroup{font-size:12px;color:#536e67;padding:10px 12px;line-height:1.7;margin-top:6px;border-radius:8px;background:#f1f7f5}
+.groupError:empty,#assignHint:empty{display:none}
+.groupError{margin-top:7px;color:#ae382b;font-size:13px}
+.assignHead{margin-bottom:6px}
+#assignSearch{margin-top:12px}
+#assignRows{overflow-y:auto;margin:13px 0 5px;max-height:42vh;min-height:60px;overscroll-behavior:contain}
+.assignRow{display:flex;align-items:center;padding:10px 11px;border-radius:8px;gap:11px;cursor:pointer;line-height:1.4}
+.assignRow:hover{background:#f2f7f4}
+.assignRow:has(input:checked){background:#ecf7f1;color:#0c7054}
+.assignRow.child{padding-left:31px}
+.assignRow input,.groupPickCheck{width:16px;height:16px;flex:none;accent-color:var(--green)}
+.assignRow input{margin:0}
+.assignRow small{color:#438173}
+.groupPick{position:relative;display:flex;flex-direction:column;padding:0;gap:0;overflow:hidden;min-width:0;align-items:stretch;white-space:normal}
+.groupPick>.ellipsis{padding:12px 11px;font-size:13px;text-align:left}
+.groupPick .photo{width:100%}
+.groupPickCheck{position:absolute;display:grid;place-items:center;right:9px;top:9px;width:20px;height:20px;border-radius:6px;background:#fffc;color:transparent;border:1px solid white}
+.groupPick.on .groupPickCheck{background:#087760;color:white}
+.groupPickCheck .ic{width:15px;height:15px}
+#stockSelection .line{gap:7px}
+#stockSelection b,#stockSelection small{white-space:nowrap}
+#stockSelection .sm{font-size:12px;padding:5px 8px;gap:5px}
+#stockSelection .sm .ic{width:15px;height:15px}
+@media(min-width:1550px){#mediaArea{--inset:40px}}
+@media(max-width:1220px){
+ .stockFilters .search{width:210px}
+ #groupPanel .groupName{gap:6px}
+ #mediaArea.groupsOpen main{padding-left:16px}
+ #mediaArea.groupsOpen .stockTabs .sTab{padding-inline:8px}
+}
+@media(max-width:1160px){#mediaArea{--inset:22px;--rail:186px}}
+@media(max-width:1070px){
+ #mediaArea.groupsOpen #groupPanel{position:absolute;top:1px;left:0;width:min(290px,72%);margin-top:1px;z-index:4;box-shadow:0 14px 55px #153e3a30}
+ #mediaArea.groupsOpen .groupsShade{display:block;position:absolute;inset:0;z-index:3;background:#163a3828;border:0;border-radius:0}
+ #mediaArea.groupsOpen main{padding-left:var(--inset)}
+ #mediaArea.groupsOpen .showGroups{display:inline-flex}
+ .stockFilters .search{width:clamp(175px,23vw,218px)}
+ .stockFilters .showGroups{padding-inline:9px}
+ #groupPanel .groupRow [data-a=groupEdit]{opacity:1}
+ #groupPanel .groupName small{position:static}
+}
+@media(max-width:850px){
+ .stockFilters .mediaOrder{font-size:0;gap:0}
+ .stockFilters .mediaOrder select{font-size:12px}
+ .stockTabs .sTab{gap:5px;padding-inline:5px}
+ .stockFilters .line{gap:6px}
+ .stockFilters .search{width:165px}
+}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes enterRail{from{opacity:.3;transform:translateX(-5px)}to{opacity:1;transform:none}}
+ #mediaArea.groupsOpen #groupPanel{animation:enterRail .14s ease-out}
+}

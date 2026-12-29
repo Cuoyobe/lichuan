@@ -288,11 +288,11 @@ const Studio=(()=>{
  function library(kind){
    if(!db?.config)return toast('请先打开素材库');
    let selected=new Set();
-   const d=modal('从素材库选择',`<div class="row mb"><label class="search">${I('search')}<input type="search" id="studio-search" placeholder="搜索文件名或编号"></label><select id="studio-filter">${options([['','全部用途'],['planned','待发布'],['unused','未使用'],['used','已使用']],'')}</select></div><div id="studio-choices"></div>`,`<span class="sub gap" id="studio-count">已选 0 份</span>${B('close','','取消')}<button id="studio-apply" class="primary">添加选中素材</button>`,885,'','studio-library');
+   const d=modal('从素材库选择',`<div class="row wrap mb"><label class="search">${I('search')}<input type="search" id="studio-search" placeholder="搜索文件名或编号"></label><span class="gap"></span>${MediaGroups.pickerSelect("studio-group")}<select id="studio-filter">${options([['','全部用途'],['planned','待发布'],['unused','未使用'],['used','已使用']],'')}</select></div><div id="studio-choices"></div>`,`<span class="sub gap" id="studio-count">已选 0 份</span>${B('close','','取消')}<button id="studio-apply" class="primary">添加选中素材</button>`,885,'','studio-library');
    function refresh(){
-     const bucket=$('#studio-filter').value,val=$('#studio-search').value;
-     const rows=db.assets.filter(a=>!a.trashedAt&&!a.missing&&(kind==='convert'||!isVid(a))&&(!bucket||a.bucket===bucket)&&match(val,a.name,a.rel)).reverse();
-     const box=$('#studio-choices');
+     const scope=$('#studio-group')?.value||'',bucket=$('#studio-filter').value,val=$('#studio-search').value;
+     const rows=db.assets.filter(a=>!a.trashedAt&&!a.missing&&(kind==='convert'||!isVid(a))&&(!bucket||a.bucket===bucket)&&MediaGroups.matches(a,scope)&&match(val,a.name,a.rel)).reverse();
+     const box=$('#studio-choices');releaseVideos(box);
      box.innerHTML=rows.length?`<div class="mediaGrid">${rows.slice(0,120).map(a=>`<button type="button" data-art-pick="${a.sha}" class="card ${selected.has(a.sha)?'on':''}">${photo(a,false,`<span class="type">${esc(a.role)}</span>`)}<div class="cardinfo"><h3 class="ellipsis">${esc(a.name)}</h3><small>${bytes(a.size)}</small></div></button>`).join('')}</div>${rows.length>120?'<p class="sub mt8">已显示最近 120 份，请搜索查看更多。</p>':''}`:empty('images','没有符合条件的素材','可直接从电脑添加。');
      observe()
    }
@@ -303,6 +303,7 @@ const Studio=(()=>{
      else{if(kind==='cover'&&selected.size>=Cover.available())return toast('最多使用 10 个图层');selected.add(k)}
      b.classList.toggle('on',selected.has(k));$('#studio-count').textContent='已选 '+selected.size+' 份'
    };
+   if($('#studio-group'))$('#studio-group').onchange=refresh;
    $('#studio-filter').onchange=refresh;$('#studio-search').oninput=refresh;
    $('#studio-apply').onclick=()=>{
      if(!selected.size)return toast('请先选择素材');
@@ -366,11 +367,11 @@ const Studio=(()=>{
  document.addEventListener('dragenter',e=>{if(canDrop(e)){dragCount++;$('#studioArea').classList.add('onDrop')}});
  document.addEventListener('dragleave',e=>{if(dragCount&&--dragCount<=0)clearDrop()});
  document.addEventListener('dragover',e=>{
-   if(!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;
+   if(e.defaultPrevented||!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;
    e.preventDefault();e.dataTransfer.dropEffect=canDrop(e)?'copy':'none'
  });
  document.addEventListener('drop',e=>{
-    if(!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;
+    if(e.defaultPrevented||!Array.from(e.dataTransfer?.types||[]).includes('Files'))return;
     e.preventDefault();clearDrop();if(!canDrop(e)||pending.size)return;
     const files=Array.from(e.dataTransfer.files||[]);
     if(!files.length)return toast('请拖入本机文件，或使用添加按钮');

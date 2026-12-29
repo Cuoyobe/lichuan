@@ -4,7 +4,7 @@ from pathlib import Path
 log=logging.getLogger('lichuan.local')
 log.propagate=False
 log.addHandler(logging.NullHandler())
-VERSION='2.5.0'
+VERSION='2.6.0'
 
 def failure(where,exc):
     frame=exc.__traceback__

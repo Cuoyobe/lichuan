@@ -1,4 +1,4 @@
-﻿立传 2.5.0 随附的创作工具组件
+﻿立传 2.6.0 随附的创作工具组件
 
 FFmpeg 和 FFprobe 为独立的命令行程序，未经修改。Windows 64 位版来自 Gyan 9.1 Essentials，使用 GPL v3。随附的许可全文与构建配置位于 tools/LICENSE 和 tools/README.txt。
 项目主页  https://ffmpeg.org/

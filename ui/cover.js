@@ -385,7 +385,8 @@ const Cover=(()=>{
        <label class="field">导出分辨率<select id="cvRes">${options(presets,'native')}</select></label></div>
        <div id="cvCustom" hidden>${dimensions(doc.width,doc.height)}</div>
        <label class="field" id="cvJpegBox" hidden>JPG 质量（1 至 100）<input id="cvJpeg" type="number" value="97" min="1" max="100" required></label>
-       ${db?.config?`<label class="field">存入素材库时的用途<select id="cvRole">${options(roles.map(v=>[v,v]),defRole)}</select></label>`:''}
+       ${db?.config?`<div class="cvExportRow cvLibrarySettings"><label class="field">入库用途<select id="cvRole">${options(roles.map(v=>[v,v]),defRole)}</select></label>
+       ${db.groups.length?`<label class="field">入库分组${MediaGroups.targetSelect('cv-group')}</label>`:''}</div>`:''}
        <div class="note" id="cvExportTip"></div>
        </div>`,'<span class="sub gap" id="cvResultSize"></span>'+(db?.config?B('cvRender','folder-input','存入素材库','','library'):'')+B('cvRender','download','保存到电脑','primary','file'),555,'','cvExportDialog');
     function onSize(){
@@ -430,7 +431,8 @@ const Cover=(()=>{
        const canvas=renderCanvas(w,h);
        const png=canvas.toDataURL('image/png').split(',')[1];canvas.width=canvas.height=0;
        if(!png)throw Error('可用内存不足，请选择较小的导出分辨率。');
-       const result=await call(toLibrary?'toolStore':'toolExport',{width:w,height:h,fmt,quality,role,png},'正在导出封面');
+       const group=toLibrary&&$('#cv-group')?.value;
+       const result=await call(toLibrary?'toolStore':'toolExport',{width:w,height:h,fmt,quality,role,png,groupIds:group?[group]:[]},'正在导出封面');
        if(!result)return;
        close(d);
        if(toLibrary){

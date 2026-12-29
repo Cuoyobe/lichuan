@@ -90,6 +90,7 @@ function message(title,text){modal(title,`<div class="break">${esc(text)}</div>`
 function err(e){console.error(e);message('操作未完成',e.message||String(e))}
 const copy=async s=>{if(!s)return toast('还没有填写文案');await call('copy',{text:s});toast('已复制到剪贴板')};
 function setDb(data){
+ if(db?.path!==data.path)MediaGroups.reset();
  if(!db||db.path!==data.path||db.assets.length!==data.assets.length)salt=Date.now().toString();
  db=data;P=Object.fromEntries((data.config||data.suggested).platforms.map(p=>[p.id,p.name]));
  works=Object.fromEntries(db.works.map(w=>[w.id,w]));
@@ -134,6 +135,7 @@ function welcome(){
 }
 function nav(target=page){
  if(isTool(target)&&target===page&&Studio.current===target)return;
+ MediaGroups.leave();
  page=target;curpage=1;filters={q:'',p:'',kind:'',state:'',tab:'work',group:'',linked:'',metric:'浏览量',sort:'latest'};selected.clear();draw()
 }
 let sidebarDay='',sidebarData=null;
@@ -200,18 +202,20 @@ function draw(keep=false){
  const w=page==='works'?active():[],stats=page==='stats'?db.summary.filter(s=>!s.account):[];
  const head={
   works:[`${w.length} 条作品　·　${w.filter(x=>x.kind==='视频').length} 条视频　·　${w.filter(x=>x.kind==='图文').length} 篇图文`,newBtn()],
-  media:[`共 ${stock.total} 份素材`,'<div class="line">'+B('folder','folder-open','库目录')+batchBtn()+'</div>'],
+  media:['<span id="groupTrail"></span>','<div class="line">'+B('folder','folder-open','库目录')+batchBtn()+'</div>'],
   tasks:['',newBtn()],
   stats:[`${stats.length} 条平台作品　·　${db.summary.length-stats.length} 个账号　·　${fmt(db.snapshots)} 次采集`,importBtn()],
   catalog:[`${db.config.accounts.length} 个账号　·　${db.config.platforms.filter(p=>p.enabled).length} 个已启用平台`,B('editIndex','settings-2','编辑索引','primary large')],
   tags:[db.tagList.length?'共 '+db.tagList.length+' 个标签　·　点击复制':'',B('newTags','plus','添加标签','primary large')],
   store:['',B('folder','folder-open','打开库目录')]
  }[page];
- space.innerHTML=`<div class="pagehead row"><div><h1>${menu[page][1]}</h1>${head[0]?'<p>'+head[0]+'</p>':''}</div>${head[1]}</div><main><div id="tools"></div><div id="content"></div></main>`;
+ const body='<main><div id="tools"></div><div id="content"></div></main>';
+ space.innerHTML=`<div class="pagehead row"><div><h1>${menu[page][1]}</h1>${head[0]?'<p>'+head[0]+'</p>':''}</div>${head[1]}</div>`+(page==='media'?MediaGroups.layout(body):body);
  tools();list();$('main').scrollTop=scroll||0
 }
 async function refresh(){setDb(await call('state'));draw(true)}
 function tools(){
+ if(page==='media')MediaGroups.paint();
  let t='';
  if(page==='works')t=tabs('kind',[['','全部'],['视频','视频'],['图文','图文'],['归档','已归档']])+'<span class="gap"></span>'+search('搜索标题、文案、标签')+platformFilter()+select('state',[['','全部状态'],['waiting','待发布'],['done','全部已发'],['none','未安排'],['cover','缺封面']])+`<div class="modes">${B('view','layout-grid','',view==='grid'?'active':'','grid','卡片视图')}${B('view','list','',view==='list'?'active':'','list','列表视图')}</div>`;
  if(page==='media')t=mediaTools();
@@ -300,9 +304,9 @@ function taskList(){
 }
 function storage(){
  let used=db.assets.reduce((n,a)=>n+a.size,0),missing=db.assets.filter(a=>a.missing);
- return `<div class="panel pad hero mb"><div class="line">${tile('hard-drive')}<div class="gap"><small>当前素材库</small><h2 class="break">${esc(db.path)}</h2><p>${db.assets.length} 份原件，共 ${bytes(used)}　·　${db.works.length} 条作品　·　${fmt(db.snapshots)} 次采集</p></div>${B('verify','shield-check','完整性检查','primary')}</div></div>
+ return `<div class="panel pad hero mb"><div class="line">${tile('hard-drive')}<div class="gap"><small>当前素材库</small><h2 class="break">${esc(db.path)}</h2><p>${db.assets.length} 份原件，共 ${bytes(used)}　·　${db.groups.length} 个分组　·　${db.works.length} 条作品　·　${fmt(db.snapshots)} 次采集</p></div>${B('verify','shield-check','完整性检查','primary')}</div></div>
  ${missing.length?`<div class="note warn mb">${missing.length} 份原件缺失，请检查磁盘或使用备份。${esc(missing.slice(0,3).map(a=>a.name).join('、'))}</div>`:''}
- <div class="three mb">${[['export','folder-up','导出整库','打包原件、作品、账号、标签和发布记录。','导出完整备份'],['restore','folder-down','导入整库','直接选择备份 ZIP，恢复到新目录。','导入 ZIP 备份'],['open','folder-open','打开已有库','选择已有的立传或帧库文件夹。','选择库文件夹']].map(([a,i,t,d,l],j)=>`<div class="panel pad libcard">${tile(i)}<h3>${t}</h3><p>${d}</p>${B(a,'',l,j?'':'primary')}</div>`).join('')}</div>
+ <div class="three mb">${[['export','folder-up','导出整库','打包原件、分组、作品、账号、标签和发布记录。','导出完整备份'],['restore','folder-down','导入整库','直接选择备份 ZIP，恢复到新目录。','导入 ZIP 备份'],['open','folder-open','打开已有库','选择已有的立传或帧库文件夹。','选择库文件夹']].map(([a,i,t,d,l],j)=>`<div class="panel pad libcard">${tile(i)}<h3>${t}</h3><p>${d}</p>${B(a,'',l,j?'':'primary')}</div>`).join('')}</div>
  <div class="row panel pad mb"><div><h3>创建一个独立的空库</h3><p class="sub mt8">可以为另一个项目单独建库。原有素材库会保留在原处。</p></div>${B('make','folder-plus','新建素材库')}</div>
  ${legacyNotice()}
  <div class="note">备份文件未加密，请妥善保管。手动迁移前请关闭立传，完整复制素材库文件夹。</div>`
@@ -310,12 +314,12 @@ function storage(){
 Object.assign(A,{
  close:(v,b,d)=>dismiss(d),nav:v=>nav(v),tab:(v,b)=>{filters[b.dataset.field]=v;curpage=1;tools();list()},
  view:v=>{view=v;tools();list()},pager:v=>{curpage+=Number(v);list();$('main').scrollTop=0},
- folder:sha=>call('folder',{sha}),verify:async()=>{let failed=await call('verify',{},'检查素材与数据库');await refresh();message(failed.length?'发现 '+failed.length+' 个问题':'完整性检查通过',failed.length?failed.join('\n'):`已核对 ${db.assets.length} 份原件的内容、作品引用和数据库完整性。`)},
+ folder:sha=>call('folder',{sha}),verify:async()=>{let failed=await call('verify',{},'检查素材与数据库');await refresh();message(failed.length?'发现 '+failed.length+' 个问题':'完整性检查通过',failed.length?failed.join('\n'):`已核对 ${db.assets.length} 份原件、${db.groups.length} 个分组、作品引用和数据库完整性。`)},
  export:async()=>{let path=await call('export',{},'选择备份位置');if(path)message('整库备份已保存并校验',path+'\n\n在新电脑安装立传，点「导入整库备份」，直接选择这个 ZIP，无需解压。\n\n备份未加密。库外的封面工程和转换结果请另行复制。')},
  pack:async v=>{let [id,tid]=v.split(':');let path=await call('pack',{id,tid},'选择作品导出位置');if(path)message('已整理到独立文件夹',path)},
  toggle:toggleTask,
 });
 for(const key of ['make','open','restore'])A[key]=async()=>{
  let data=await call(key,{},'选择素材库位置');
- if(data){setDb(data);nav('works');if(key==='restore'&&db.config)message('已恢复并打开新库',`${db.works.length} 条作品，${db.assets.length} 份原件，${fmt(db.snapshots)} 次采集。\n\n${db.path}`)}
+ if(data){setDb(data);nav('works');if(key==='restore'&&db.config)message('已恢复并打开新库',`${db.works.length} 条作品，${db.assets.length} 份原件，${db.groups.length} 个分组，${fmt(db.snapshots)} 次采集。\n\n${db.path}`)}
 };
