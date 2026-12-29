@@ -2,7 +2,8 @@
     [string]$BuildRoot = (Join-Path $PSScriptRoot '..\build'),
     [string]$Compiler,
     [string]$Redist,
-    [string]$Destination
+    [string]$Destination,
+    [string]$SigningThumbprint
 )
 $ErrorActionPreference = 'Stop'
 $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
@@ -19,7 +20,10 @@ foreach($name in @('立传.exe','_internal\ui\index.html','_internal\python310.d
     if(!(Test-Path -LiteralPath (Join-Path $payload $name) -PathType Leaf)){throw "Missing $name. Run build.ps1 first."}
 }
 $version = (Get-Item -LiteralPath (Join-Path $payload '立传.exe')).VersionInfo.ProductVersion
-if($version -ne '2.6.0'){throw "Unexpected version $version"}
+if($version -ne '2.7.0'){throw "Unexpected version $version"}
+if($SigningThumbprint){
+    & (Join-Path $src 'build-support\sign.ps1') -Path (Join-Path $payload '立传.exe') -Thumbprint $SigningThumbprint -Version $version -VerifyOnly
+}
 $Redist = [IO.Path]::GetFullPath($Redist)
 $Destination = [IO.Path]::GetFullPath($Destination)
 New-Item -ItemType Directory -Force -Path $Redist,$Destination | Out-Null
@@ -48,4 +52,7 @@ try {$bitmap.Save($logo,[Drawing.Imaging.ImageFormat]::Png)} finally {$bitmap.Di
 & $Compiler '/Qp' "/DVersion=$version" "/DPayload=$payload" "/DRedist=$Redist" "/DNetHash=$net" "/DWebHash=$edge" "/DLogo=$logo" "/O$Destination" (Join-Path $PSScriptRoot 'setup.iss')
 if($LASTEXITCODE -ne 0){throw "ISCC failed ($LASTEXITCODE)"}
 $setup=Join-Path $Destination ('立传_'+$version+'_x64-setup.exe')
+if($SigningThumbprint){
+    & (Join-Path $src 'build-support\sign.ps1') -Path $setup -Thumbprint $SigningThumbprint -Version $version -Setup
+}
 Get-FileHash -LiteralPath $setup -Algorithm SHA256 | Format-List

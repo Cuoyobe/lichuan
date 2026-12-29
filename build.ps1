@@ -1,12 +1,13 @@
 ﻿param(
     [string]$BuildRoot = (Join-Path $PSScriptRoot "build"),
     [string]$ToolDirectory = (Join-Path $PSScriptRoot "tools"),
-    [switch]$MakePortable
+    [switch]$MakePortable,
+    [string]$SigningThumbprint
 )
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $env:PYTHONUTF8 = '1'
-$version = '2.6.0'
+$version = '2.7.0'
 $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 $ToolDirectory = (Resolve-Path -LiteralPath $ToolDirectory).Path
 $toolHashes = @{
@@ -36,6 +37,9 @@ foreach ($name in @('notices.txt','konva-license.txt','lucide-license.txt')){
 }
 Copy-Item -LiteralPath '创作工具许可说明.txt' -Destination (Join-Path $lic '创作工具.txt')
 Copy-Item -LiteralPath '使用说明.txt' -Destination $app
+if($SigningThumbprint){
+    & (Join-Path $PSScriptRoot 'build-support\sign.ps1') -Path (Join-Path $app '立传.exe') -Thumbprint $SigningThumbprint -Version $version
+}
 if($MakePortable){
     py -3.10 -m zipfile -c (Join-Path $BuildRoot "立传_${version}_x64-portable.zip") $app
     if($LASTEXITCODE -ne 0){throw 'Portable build failed.'}

@@ -2,7 +2,7 @@
 import os, queue, threading, json, ctypes, traceback, zipfile, sqlite3, subprocess, io
 from PIL import Image, ImageOps
 from pathlib import Path
-import studio, converter, diagnostics, time
+import studio, converter, diagnostics, time, updater
 from vault import Library, create, restore, VIDEO, PHOTO, enc, must, uid, now
 BASE=Path(__file__).resolve().parent
 PREF=Path(os.environ['LOCALAPPDATA'])/'LiChuan'
@@ -47,6 +47,9 @@ class Desktop:
         self.cover_dirty=False
         self.dirty=False
         self.ready=False
+        self.updates=updater.Updater(self.pref,self.progress)
+        self.update_request=None
+        self.handoff=None
     def post(self,obj):
         self.browser.CoreWebView2.PostWebMessageAsJson(enc(obj))
     def progress(self,title,x,total):
@@ -65,6 +68,10 @@ class Desktop:
         except OSError:pass
         return state
     def process(self,op,d,files):
+        if op=='updateInfo':return updater.system()
+        if op in ('checkUpdate','downloadUpdate','installUpdate'):
+            if op=='installUpdate':self.allow_install()
+            return self.updates.run(op,self.v)
         if self.v and op not in ('open','restore') and self.v.unresolved:
             raise ValueError('请关闭并重新打开立传，恢复上次文件操作。')
         if op.startswith('tool'):
@@ -150,11 +157,16 @@ class Desktop:
                 except UnicodeDecodeError:pass
             raise ValueError('无法识别编码，请先另存为 UTF-8 文本。')
         raise ValueError('未知命令。')
+    def allow_install(self):
+        must(not self.studio.running,'还有文件正在转换，请在转换结束后安装更新。')
+        must(not (self.dirty or self.cover_dirty),'请先保存正在编辑的作品或封面工程，再安装更新。')
+        must(self.q.empty(),'有其他操作等待完成，请稍后再安装。')
     def work(self,n,op,d,files):
         started=time.monotonic()
         try:
             result=self.process(op,d,files)
-            if op in ('richCopy','copyImage'):self.out.put(dict(n=n,clipboard=result))
+            if op=='installUpdate':self.out.put(dict(n=n,install=result))
+            elif op in ('richCopy','copyImage'):self.out.put(dict(n=n,clipboard=result))
             else:self.out.put(dict(n=n,result=result))
         except Exception as e:
             if self.driver:traceback.print_exc()
@@ -212,6 +224,9 @@ class Desktop:
         d=req.get('data',{})
         self.busy=True
         try:
+            if op in ('checkUpdate','downloadUpdate'):
+                self.updates.stop.clear()
+                self.update_request=n
             if op=='copy':
                 obj=Forms.DataObject()
                 obj.SetText(d['text'],Forms.TextDataFormat.UnicodeText)
@@ -262,6 +277,18 @@ class Desktop:
         for _ in range(48):
             if self.out.empty():break
             msg=self.out.get()
+            if self.update_request is not None and msg.get('n')==self.update_request:
+                self.update_request=None
+            if 'install' in msg:
+                self.busy=False
+                try:
+                    self.allow_install()
+                    self.handoff=msg.pop('install')
+                    self.form.Close()
+                    return
+                except Exception as ex:
+                    self.handoff=None
+                    msg=dict(n=msg['n'],error=describe(ex))
             if 'clipboard' in msg:
                 try:msg['result']=self.clip_result(msg.pop('clipboard'))
                 except Exception as ex:
@@ -285,6 +312,10 @@ class Desktop:
             obj.pop('_drop',None)
             op=obj.get('op')
             if not isinstance(op,str) or not op.isascii() or not op.isalpha() or len(op)>32:return
+            if op=='stopUpdate':
+                if self.update_request is not None and obj.get('n')==self.update_request:
+                    self.updates.cancel()
+                return
             if op not in ('dirty','coverDirty'):
                 n=obj.get('n')
                 if type(n) is not int or n<0 or (not n and op!='toolForget'):return
@@ -370,11 +401,16 @@ class Desktop:
         finally:
             self.timer.Stop()
             if self.v:self.v.close()
+            if not self.handoff:self.updates.discard()
             f.Dispose()
+        return self.handoff
 
 def main(pref=PREF,driver=None):
+    handoff=[]
     def launch():
-        try:Desktop(pref,driver).run()
+        try:
+            ticket=Desktop(pref,driver).run()
+            if ticket:handoff.append(ticket)
         except Exception as e:
             diagnostics.failure('desktop',e)
             if driver:traceback.print_exc()
@@ -384,6 +420,7 @@ def main(pref=PREF,driver=None):
     t.SetApartmentState(System.Threading.ApartmentState.STA)
     t.Start()
     t.Join()
+    return handoff[0] if handoff else None
 if __name__=='__main__':
     # The installer and uninstaller check this marker before replacing any files.
     # Retain the handle for the lifetime of the process. The database lock is separate.
@@ -392,7 +429,16 @@ if __name__=='__main__':
     kernel.CreateMutexW.restype=ctypes.c_void_p
     setup_marker=kernel.CreateMutexW(None,False,'LiChuan.App.0D76970D-301B-4D9A-BA98-287F80896EFA')
     diagnostics.start(PREF)
-    try:main()
+    try:
+        ticket=main()
+        if ticket:
+            if setup_marker:
+                kernel.CloseHandle.argtypes=[ctypes.c_void_p]
+                kernel.CloseHandle(setup_marker)
+            try:updater.launch(ticket)
+            except Exception as e:
+                diagnostics.failure('startSetup',e)
+                ctypes.windll.user32.MessageBoxW(0,'未能启动更新安装包，旧版仍可使用。请重新打开立传检查更新。','立传 · 更新未启动',16)
     except Exception as e:
         diagnostics.failure('startup',e)
         ctypes.windll.user32.MessageBoxW(0,'请重新运行安装包以检查 .NET Framework 和 WebView2 运行时。\n'+describe(e),'立传 · 启动失败',16)

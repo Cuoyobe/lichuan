@@ -33,6 +33,12 @@ function toast(s){
 const bridge=window.chrome.webview;
 function call(op,data={},title='处理中…',dropped=null){
  let n=++serial;
+ const cancel=$('#cancelUpdate'),canCancel=op==='checkUpdate'||op==='downloadUpdate';
+ cancel.hidden=!canCancel;cancel.disabled=false;cancel.textContent='取消';
+ cancel.onclick=canCancel?()=>{
+   cancel.disabled=true;cancel.textContent='正在取消…';
+   bridge.postMessage({op:'stopUpdate',n});
+ }:null;
  return new Promise((resolve,reject)=>{
    let timer=setTimeout(()=>{if(!wait.open){
      $('#caption').textContent=title;$('#percent').textContent='';$('#progress').removeAttribute('value');$('#progressinfo').textContent='请稍候';wait.showModal()
@@ -52,7 +58,8 @@ bridge.addEventListener('message',({data:m})=>{
   let r=m.total?Math.min(1,m.x/m.total):0;
   $('#percent').textContent=Math.round(r*100)+'%';
   $('#progress').value=r;
-  $('#progressinfo').textContent=m.total?bytes(m.x)+' / '+bytes(m.total):'正在处理索引';
+  $('#progressinfo').textContent=m.total?bytes(m.x)+' / '+bytes(m.total):'请稍候';
+  if(!m.total){$('#percent').textContent='';$('#progress').removeAttribute('value')}
   return
  }
  let req=pending.get(m.n);if(!req)return;
@@ -127,7 +134,7 @@ const libraryName=path=>path.split(/[\\/]/).pop().replace(/^LiChuan_Library(?=$|
 function welcome(){
  Studio.unmount();page='home';
  const shortcut=k=>B('nav',menu[k][0],menu[k][1],'sm studioLink',k);
- root.innerHTML=`<section class="intro"><header class="row introbar">${brand}<div class="line">${shortcut('convert')}${shortcut('cover')}</div></header>
+ root.innerHTML=`<section class="intro"><header class="row introbar">${brand}<div class="line">${shortcut('convert')}${shortcut('cover')}${B('updates','refresh-cw','检查更新','sm studioLink')}</div></header>
  <div class="introbox"><div class="introcopy"><h1>选择素材库</h1><p>把视频、图文和封面放在一起，跟踪各平台的发布进度。</p>
  ${[['make','folder-plus','新建素材库','选择存放位置，设置账号和平台'],['open','folder-open','打开已有库','选择电脑或移动硬盘上的素材库文件夹'],['restore','folder-archive','导入整库备份','换机时直接选择备份 ZIP，无需解压']].map(([a,i,t,h],j)=>`<button class="choice ${!j?'primary':''}" data-a="${a}">${I(i)}<div><b>${t}</b><small>${h}</small></div>${I('arrow-right')}</button>`).join('')}</div>
  <div class="intropic"><img src="folder.svg" alt=""></div></div>
@@ -207,7 +214,7 @@ function draw(keep=false){
   stats:[`${stats.length} 条平台作品　·　${db.summary.length-stats.length} 个账号　·　${fmt(db.snapshots)} 次采集`,importBtn()],
   catalog:[`${db.config.accounts.length} 个账号　·　${db.config.platforms.filter(p=>p.enabled).length} 个已启用平台`,B('editIndex','settings-2','编辑索引','primary large')],
   tags:[db.tagList.length?'共 '+db.tagList.length+' 个标签　·　点击复制':'',B('newTags','plus','添加标签','primary large')],
-  store:['',B('folder','folder-open','打开库目录')]
+  store:['','<div class="line">'+B('updates','refresh-cw','检查更新')+B('folder','folder-open','打开库目录')+'</div>']
  }[page];
  const body='<main><div id="tools"></div><div id="content"></div></main>';
  space.innerHTML=`<div class="pagehead row"><div><h1>${menu[page][1]}</h1>${head[0]?'<p>'+head[0]+'</p>':''}</div>${head[1]}</div>`+(page==='media'?MediaGroups.layout(body):body);

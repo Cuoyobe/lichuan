@@ -1,0 +1,18 @@
+#cancelUpdate[hidden]{display:none}
+#cancelUpdate{align-self:flex-end;margin-top:10px}
+.upStatus,.upEnv,.upSource{display:flex;align-items:center;gap:14px}
+.upStatus h3{font-size:19px;line-height:1.4;margin:0 0 5px;color:var(--ink)}
+.upStatus p,.upBackup{font-size:13px;line-height:1.7;color:var(--sub,#546f70);margin:0;overflow-wrap:anywhere}
+.upStatus .tile{width:45px;height:45px;border-radius:14px;flex:none}
+.upStatus.upWarn .tile{background:#fff0dd;color:#a95510}
+.upEnv,.upSource{justify-content:space-between;color:#536e70;flex-wrap:wrap;font-size:12px;gap:6px}
+.upEnv{padding:14px 0 4px}.upLocal{color:#1d4a44;font-weight:600;font-size:13px}
+.upNotes{margin:14px 0 12px;background:#f3f8f6;border:1px solid #e0eee8;border-radius:12px;padding:14px 16px}
+.upNotes h3{font-size:16px;margin:0}.upNotes small{white-space:nowrap}
+.upNotes ul{padding-left:18px;margin:10px 0 0;line-height:1.65;font-size:13px;color:#304e51}
+.upNotes li+li{margin-top:5px}.upNotes li{overflow-wrap:anywhere}
+.upNotes li::marker{color:#158163}
+.upSource{border-top:1px solid var(--line);padding-top:12px;margin-top:16px}
+.upHash{margin:6px 0 10px;font-size:12px;color:var(--green)}
+.upHash summary{cursor:pointer}.upHash code{display:block;overflow-wrap:anywhere;user-select:text;padding:8px 0 0;color:var(--ink)}
+#updateDialog .modal-foot{flex-wrap:wrap}

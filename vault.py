@@ -8,6 +8,7 @@ import catalog as cat
 import article
 import fileops
 import media_groups as groups
+import library_upgrade
 import base64, io
 from urllib.parse import quote
 
@@ -251,7 +252,9 @@ def prepare(root):
     db=connect(root/DB)
     try:
         db.executescript(SCHEMA)
-        with db:db.execute("INSERT INTO meta VALUES('format',?)",(FORMAT,))
+        with db:
+            db.execute("INSERT INTO meta VALUES('format',?)",(FORMAT,))
+            library_upgrade.install_indexes(db)
     finally:db.close()
 
 def create(parent):
@@ -330,6 +333,7 @@ def upgrade_legacy(root):
     src=sqlite3.connect(old.as_uri()+'?mode=ro',uri=True,timeout=5)
     try:
         src.execute('PRAGMA trusted_schema=OFF')
+        library_upgrade.revision(src)
         must(src.execute("SELECT value FROM meta WHERE key='format'").fetchone()==((V2_FORMAT if v2 else LEGACY_FORMAT),),'无法识别旧版素材库。')
         dest=checked_path(root,'.upgrade-'+uid()+'.tmp')
         try:
@@ -376,6 +380,7 @@ class Library:
         try:
             if not (self.root/DB).is_file():upgrade_legacy(self.root)
             self.db=connect(checked_path(self.root,DB))
+            library_upgrade.revision(self.db)
             library_format=self.db.execute("SELECT value FROM meta WHERE key='format'").fetchone()
             must(library_format in ((FORMAT,),(fileops.CUSTOM_FORMAT,),(groups.FORMAT,)),'素材库版本不匹配。')
             self.assets={}
@@ -399,6 +404,8 @@ class Library:
             for rowid,objectid,body in self.db.execute('SELECT id,object,body FROM snaps'):
                 snap=check_snap(json.loads(body))
                 must(snap['id']==rowid and snap['key']==objectid,'采集记录不一致。')
+            # Only migrate after validating all records under the library lock.
+            self.migration_backup=library_upgrade.upgrade(self.db,self.root)
         except:
             self.close()
             raise

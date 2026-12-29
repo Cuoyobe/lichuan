@@ -4,12 +4,16 @@
 [Setup]
 AppId={#ApplicationKey}
 AppName={#Name}
+AppPublisher=cube
+AppPublisherURL=https://github.com/Cuoyobe/lichuan
+AppUpdatesURL=https://github.com/Cuoyobe/lichuan/releases
 AppVersion={#Version}
 AppVerName={#Name} {#Version}
 AppMutex={#MutexName}
 SetupMutex=LiChuan.Install.0D76970D-301B-4D9A-BA98-287F80896EFA
 VersionInfoVersion={#Version}.0
 VersionInfoDescription=立传安装程序
+VersionInfoCompany=cube
 VersionInfoProductName=立传
 VersionInfoProductVersion={#Version}.0
 UninstallDisplayIcon={app}\立传.exe
